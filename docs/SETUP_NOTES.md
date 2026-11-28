@@ -1,6 +1,6 @@
 # Setup notes
 
-Verified facts for this project. Last updated 2026-11-07 (M0 and M2 done; M1 and M3 awaiting the team's review).
+Verified facts for this project. Last updated 2026-11-28 (M0-M3 done; F1 detector dataset built, see below).
 
 ## Status
 
@@ -100,7 +100,7 @@ These are the authors' own trained models, **not** scores for either Hub checkpo
 
 Results: `results/clean_baseline/` is `libero_object`; the others are in `results/clean_baseline_libero_<suite>/`.
 
-**Severity-0 check passed exactly.** Rerunning 8 episodes (tasks 0, 5, 8, 2) as `fog` at severity 0 reproduced every outcome and step count, including the failures. On the same device with the same seed, evaluation is deterministic, so an episode's outcome changes only because of the corruption. CIs still apply, because 20 episodes are a small sample of possible episodes.
+**Severity-0 check passed exactly.** Rerunning 8 episodes (tasks 0, 5, 8, 2) as `fog` at severity 0 reproduced every outcome and step count, including the failures. On the same device and the same EGL renderer, with the same seed, evaluation is deterministic, so an episode's outcome changes only because of the corruption. The renderer matters: see the EGL gotcha below. CIs still apply, because 20 episodes are a small sample of possible episodes.
 
 **Pairing:** each episode's seed is `base + 1000 * task_id + init_state`, independent of the condition. A different seed changes about 4% of pixels by more than 10 levels even with the same init state, so never compare episodes across seeds.
 
@@ -133,6 +133,29 @@ How to read these:
 
 Results: `results/mvp_sweep/episodes.csv`, `results/summary.csv`, `results/plots/smolvla_degradation.png`.
 
+## Detector dataset (F1)
+
+Clean frames come from rerunning the 20 `libero_object` clean-baseline episodes, with the same checkpoint, seeds (`1000 + 1000*task + init`), init states 0 and 1, `n_action_steps=10`, and Intel EGL rendering (pinned with `MUJOCO_EGL_DEVICE_ID=2` for this run, before the `pick_egl_device` fix; see the gotcha below). **All 20 reproduced the baseline's outcome and step count exactly.** The existing videos weren't usable: there's only one clean `libero_object` video, and mp4 compression adds artifacts the detector could learn.
+
+```bash
+env -u PYTHONPATH -u LD_LIBRARY_PATH conda run -n vla python scripts/extract_clean_frames.py
+env -u PYTHONPATH -u LD_LIBRARY_PATH conda run -n vla python scripts/build_detector_sets.py
+```
+
+- Every 2nd step, both cameras, lossless PNG, upright, 256x256, in `data/detector/clean/` (gitignored, 357 MB). Takes about 6 minutes, then about 2 minutes for the fixed sets.
+- **Split by task**, because frames from one episode are near-duplicates. The list is in `data/detector/splits.csv`.
+- **Train** corrupts on the fly: `none` with probability 0.2, otherwise a uniform kind and severity 1-5. Each sample gets its own child rng, because `motion_blur` reads its angle from a copy of the rng and a shared rng would repeat the angle.
+- **Val and test** are fixed: every frame x 21 labels (`none` at 0, plus 4 kinds x severities 1-5), with seed 595 and one rng per (frame, kind, severity). Labels are in `data/detector/{val,test}/labels.csv`.
+- Corruption is at 256x256; resizing to 224 belongs to the model's preprocessing.
+
+| Split | Tasks | Clean frames (agentview + wrist) | Fixed images | Disk |
+|---|---|---|---|---|
+| Train | 0-6 | 2,376 (1,188 + 1,188) | on the fly | |
+| Val | 7 | 268 (134 + 134) | 5,628 | 531 MB |
+| Test | 8, 9 | 736 (368 + 368) | 15,456 | 1.4 GB |
+
+`none` is 20% of training samples but 1 of 21 labels (about 5%) in val and test, so report per-kind metrics. Counts are in `data/detector/counts.json`; the sample grid is `results/detector/val_grid.png` (checked: severity increases left to right in every row, the views are upright, and the labels match the images).
+
 ## Observations
 
 Measured from `scripts/smoke_test.py` on `libero_spatial` task 0.
@@ -151,6 +174,7 @@ Measured from `scripts/smoke_test.py` on `libero_spatial` task 0.
 - **Run long sweeps outside VS Code's process group** so neither can kill the other. Use the command under "Running a long sweep".
 - **EGL tracebacks at process exit are harmless.** All baseline runs exited 0 with complete CSVs.
 - **robosuite only tries EGL device 0, which fails here.** The devices are 0 NVIDIA (fails with `EGL_NOT_INITIALIZED`), 1 Intel UHD (works), 2 llvmpipe (works, software). `smoke_test.py` picks the first that initializes, which is Intel, so simulator rendering uses no NVIDIA VRAM. **M2's `evaluate.py` needs the same logic.** Why NVIDIA EGL fails is not diagnosed, since it isn't needed. Pixels could differ slightly on another renderer such as Colab's, so don't compare individual episodes across machines.
+- **The EGL device list changes between boots, and the renderer changes trajectories (found 2026-11-28).** After a reboot, the list was 0 NVIDIA (now *works*), 1 fails, 2 Intel UHD, 3 llvmpipe. `pick_egl_device` then picked NVIDIA. Rendering the clean baseline on NVIDIA changed step counts in 8 of the first 11 episodes and turned 2 successes (task 3, init 0 and 1) into failures. Task 0, init 1 took 139 steps on Intel (the baseline's count), 182 on NVIDIA and 144 on llvmpipe. **Every result in `results/` was rendered on Intel.** `pick_egl_device` now identifies devices by their EGL extensions, not their index: it skips NVIDIA (`EGL_NV_device_cuda`) and llvmpipe (`EGL_MESA_device_software`), and falls back to any working device only if no other hardware device works, printing a warning. With that fix, task 0, init 1 again takes 139 steps with no override. Before trusting a new machine or boot, rerun that episode as a check. `MUJOCO_EGL_DEVICE_ID` still overrides the choice. The NVIDIA-vs-Intel gap is small pixel differences compounding through closed-loop control, so it also shows how sensitive the policy is to tiny input changes.
 - **`torchcodec` fails to import** because this machine has no FFmpeg shared libraries. Nothing in M0 needs it. **M5 reads `lerobot/libero` video, so it will hit this locally.** Try `--dataset.video_backend=pyav` first (`av` is installed); this is untested.
 - **Set the image size explicitly.** LeRobot's `LiberoEnv` config defaults to 360x360, but both checkpoints declare 256x256, and so does the `lerobot/libero` dataset. `smoke_test.py` passes 256.
 - **Raw frames are upside down.** `LiberoProcessorStep` rotates them 180 degrees before the policy sees them. M2 should corrupt the raw frame at the point where `corrupt()` is applied, and saved videos need the same rotation.
