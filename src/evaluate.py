@@ -70,11 +70,33 @@ def ensure_libero_config() -> None:
         )
 
 
-def pick_egl_device() -> None:
-    """Point robosuite at the first EGL device that initializes.
+def _egl_device_extensions(device) -> str:
+    """Return an EGL device's extension string, or "" if the driver can't report it.
 
-    robosuite only tries device 0, which fails on this laptop (NVIDIA, under PRIME on-demand).
-    Device indexes differ by machine, so probe instead of hardcoding one.
+    PyOpenGL doesn't wrap eglQueryDeviceStringEXT, so it is looked up and called through ctypes.
+    """
+    import ctypes
+
+    from OpenGL import EGL
+
+    address = EGL.eglGetProcAddress(b"eglQueryDeviceStringEXT")
+    if not address:
+        return ""
+    query = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int)(
+        ctypes.cast(address, ctypes.c_void_p).value
+    )
+    result = query(ctypes.cast(device, ctypes.c_void_p).value, EGL.EGL_EXTENSIONS)
+    return (result or b"").decode()
+
+
+def pick_egl_device() -> None:
+    """Point robosuite at an EGL device, preferring hardware that isn't NVIDIA.
+
+    Every result in results/ was rendered on this laptop's Intel GPU, and the renderer changes
+    trajectories (docs/SETUP_NOTES.md, EGL gotcha). Device indexes change between boots, so
+    devices are told apart by their extensions: NVIDIA reports EGL_NV_device_cuda, and
+    llvmpipe reports EGL_MESA_device_software. If no such device initializes (e.g. Colab, which
+    has only NVIDIA), fall back to the first device that does. Set MUJOCO_EGL_DEVICE_ID to override.
     """
     if os.environ["MUJOCO_GL"] != "egl" or "MUJOCO_EGL_DEVICE_ID" in os.environ:
         return
@@ -82,6 +104,7 @@ def pick_egl_device() -> None:
     from mujoco.egl import egl_ext as EGL
     from OpenGL import error
 
+    working = []
     for index, device in enumerate(EGL.eglQueryDevicesEXT()):
         display = EGL.eglGetPlatformDisplayEXT(EGL.EGL_PLATFORM_DEVICE_EXT, device, None)
         try:
@@ -90,10 +113,18 @@ def pick_egl_device() -> None:
             continue
         if initialized == EGL.EGL_TRUE:
             EGL.eglTerminate(display)
-            os.environ["MUJOCO_EGL_DEVICE_ID"] = str(index)
-            print(f"EGL device for rendering: {index}")
-            return
-    sys.exit("No EGL device initialized. Try MUJOCO_GL=osmesa.")
+            working.append((index, _egl_device_extensions(device)))
+    if not working:
+        sys.exit("No EGL device initialized. Try MUJOCO_GL=osmesa.")
+
+    preferred = [
+        index for index, ext in working
+        if "EGL_NV_device_cuda" not in ext and "EGL_MESA_device_software" not in ext
+    ]
+    index = preferred[0] if preferred else working[0][0]
+    os.environ["MUJOCO_EGL_DEVICE_ID"] = str(index)
+    note = "" if preferred else " (no non-NVIDIA hardware device; pixels may differ from results/)"
+    print(f"EGL device for rendering: {index}{note}")
 
 
 def expand_settings(corruptions: list[str], severities: list[int], cameras: list[str]) -> list[Setting]:
