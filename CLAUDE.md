@@ -1,19 +1,19 @@
 # CLAUDE.md — VLA Robustness Under Visual Degradation (CPE 595)
 
-Read this first every session. The step-by-step build plan is `docs/MVP_PLAN.md`; work through it in order and don't skip ahead.
+Read this first every session. **Current plan: `docs/FINAL_PLAN.md`** (final submission, about one week). M0–M3 from `docs/MVP_PLAN.md` are done; the rest of MVP_PLAN (M4 onward) is superseded. Work through FINAL_PLAN in order and don't skip ahead.
 
 ## What this project is
 
 A course project for CPE 595 Applied Machine Learning (Dr. Tao Han, Stevens). Three-person team:
-- **Danny:** environment setup, evaluation loop, ACT training
-- **William:** corruption functions, sweeps, statistics and plots
-- **Jagger:** Streamlit app, deployment, documentation
+- **Danny:** environment, evaluation loop (done), detector training and evaluation
+- **William:** corruption functions, sweeps, statistics (done), detector dataset, risk lookup
+- **Jagger:** Streamlit app, deployment, README and report
 
-**Research question:** How do robot manipulation policies fail as camera images degrade (motion blur, defocus blur, low light, fog)? Does a language-conditioned VLA fail differently from a vision-only policy? Does training with corruption augmentation help on corruption types the model never saw?
+**Research question:** How does a robot manipulation policy fail as its camera images degrade (motion blur, defocus blur, low light, fog), and can a small trained model recognize the degradation type and severity from a single image, so an engineer can tell when a camera feed is in the danger zone?
 
 **Setup:** LIBERO simulation (MuJoCo) through LeRobot.
-- **SmolVLA** (~450M params): the VLA under test. Pretrained LIBERO checkpoint, evaluation only.
-- **ACT** (~52M params): the vision-only baseline. Small enough that we train it ourselves; this is the project's ML training component.
+- **SmolVLA** (~450M params): the VLA under test. Pretrained LIBERO checkpoint, evaluation only. Sweep done (M3).
+- **Degradation detector** (ResNet-18, transfer learning): our trained ML component. Predicts corruption type and severity from one image and runs on CPU in the app.
 
 **Metric:** task success rate (LIBERO checks the goal condition automatically), with 95% Wilson confidence intervals, plotted against corruption severity 0–5.
 
@@ -22,11 +22,13 @@ A course project for CPE 595 Applied Machine Learning (Dr. Tao Han, Stevens). Th
 ## Decisions already made, and why (do not undo without asking)
 
 - **No trained image-restoration model.** A 2026 paper (CRT, arXiv 2602.01158) already put a restoration network in front of SmolVLA/π0.5 on LIBERO through LeRobot. Training took ~1.3 days on a Quadro 6000, and it *lowered* SmolVLA's clean success (43% → 33% on LIBERO-10). Our professor also flagged restoration as risky. Classical fixes (CLAHE, unsharp masking) may appear only as cheap baselines, later.
-- **Our novelty is diagnosis, not "VLAs break."** Many benchmarks (LIBERO-Plus, VLA-Arena, STRONG-VLA, VLA-Gauge) already show VLAs are brittle. We add: graded, matched severities across a VLA and a vision-only policy; per-camera-view isolation (which view's corruption causes the failure); and augmentation training tested on held-out corruption types.
+- **Our novelty is diagnosis, not "VLAs break."** Many benchmarks (LIBERO-Plus, VLA-Arena, STRONG-VLA, VLA-Gauge) already show VLAs are brittle. We add graded, matched severities per camera degradation, and a detector that maps an image to a measured risk level.
+- **Dropped for time (future work only; don't build):** ACT training, the VLA vs. vision-only comparison, per-camera isolation, and augmentation training.
+- **No new simulation sweeps.** The SmolVLA results in `results/` are final. Only rerun clean episodes if needed to extract frames for the detector.
 - **Expect surprises and report them.** One study found VLAs fairly tolerant to brightness shifts but very sensitive to small camera rotations. If low light barely hurts, that is a finding, not a bug.
 - **No CARLA or driving.** Not feasible on our GPU; it's "future work" only.
 - **Simulation only, no physical robot.** State it as a limitation; don't work around it.
-- **The deployed app shows precomputed results.** The simulator does not run in the hosted app.
+- **The deployed app shows precomputed results and runs only the detector (CPU).** The simulator and SmolVLA never run in the hosted app.
 
 ## Hard constraints
 
@@ -79,7 +81,7 @@ Results: one row per episode in `results/<sweep_name>/episodes.csv`, columns:
 2. **Severity 0 reproduces clean.** Same seeds, same outcomes (or within noise if the policy samples actions).
 3. **Look at the inputs.** Generate a frame grid (every corruption × every severity) and check it before any sweep.
 4. **Report CIs.** With 20 episodes, a ±20-point swing can be noise.
-5. **ACT training:** check training loss first (high = optimization problem), then the train/validation gap (overfitting). Choose settings on validation; evaluate held-out corruptions once.
+5. **Detector training:** split by task, not by frame (frames from one episode are near-duplicates). Check training loss first (high = optimization problem), then the train/validation gap (overfitting). Choose epochs on validation; evaluate the test split once and compare against chance.
 
 ## Stop and ask the human before
 
