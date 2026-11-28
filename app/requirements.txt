@@ -1,0 +1,14 @@
+# Streamlit app only (CPU). No LeRobot or MuJoCo: the app shows precomputed results and runs the detector.
+# Streamlit Community Cloud reads this file because it sits next to the entrypoint, app/streamlit_app.py.
+#
+# CPU-only torch comes from direct wheel links, which are much smaller than the default CUDA wheels.
+# Not an --extra-index-url line: uv (which Community Cloud uses) takes each package from the first
+# index that has it, and PyTorch's index also serves stale copies of requests, urllib3 and certifi.
+# The links are for Python 3.12 on Linux x86_64, so pick Python 3.12 when deploying.
+torch @ https://download.pytorch.org/whl/cpu/torch-2.11.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl
+torchvision @ https://download.pytorch.org/whl/cpu/torchvision-0.26.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl
+streamlit==1.67.0
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+pandas==3.1.1
+pillow==13.0.0
