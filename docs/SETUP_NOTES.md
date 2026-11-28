@@ -1,6 +1,6 @@
 # Setup notes
 
-Verified facts for this project. Last updated 2026-11-28 (M0-M3 done; F1 detector dataset built, see below).
+Verified facts for this project. Last updated 2026-11-28 (M0-M3 done; F1 detector dataset built and F2 detector trained, see below).
 
 ## Status
 
@@ -155,6 +155,56 @@ env -u PYTHONPATH -u LD_LIBRARY_PATH conda run -n vla python scripts/build_detec
 | Test | 8, 9 | 736 (368 + 368) | 15,456 | 1.4 GB |
 
 `none` is 20% of training samples but 1 of 21 labels (about 5%) in val and test, so report per-kind metrics. Counts are in `data/detector/counts.json`; the sample grid is `results/detector/val_grid.png` (checked: severity increases left to right in every row, the views are upright, and the labels match the images).
+
+## Detector training and test results (F2)
+
+```bash
+env -u PYTHONPATH -u LD_LIBRARY_PATH conda run -n vla python scripts/train_detector.py   # about 9 min
+env -u PYTHONPATH -u LD_LIBRARY_PATH conda run -n vla python scripts/eval_detector.py    # test split, once
+```
+
+- **Model:** torchvision ResNet-18 with ImageNet weights (`IMAGENET1K_V1`, a 45 MB download cached in `~/.cache/torch`), with `fc` replaced by two linear heads: kind (5) and severity (6). Loss is the sum of the two cross-entropies. Adam, lr 1e-4, batch 32, seed 595, 10 epochs.
+- **An epoch** is each of the 2,376 training frames 4 times (9,504 samples), each with a fresh corruption. The plan doesn't define an epoch, and a single pass is only 75 batches.
+- **Input:** `preprocess()` resizes any HxWx3 uint8 RGB image to 224x224 with `INTER_AREA` (non-square images are squashed, not cropped) and applies ImageNet normalization. Training, evaluation and `predict()` all use it.
+- **Decision rule (`decide()`):** the heads are independent and can disagree, so `none` forces severity 0, and a corruption takes the best severity among 1-5. Metrics use the same rule as the app.
+- **Checkpoint:** `models/detector.pt` (45 MB), with the lowest validation loss, from epoch 10 (val loss 0.0128). Epochs 6 and 7 were within 0.0005. `load_detector()` maps it to CPU. On CPU it loads in about 1 s and predicts in about 20 ms, including at 1080p.
+
+**Diagnostics.** Training loss fell from 0.54 to 0.03-0.05, so there's no optimization problem. Validation loss stayed below training loss throughout, so there's no overfitting gap. Two reasons it sits below: training samples are 20% `none` (versus 5% in val), and training metrics are averaged mid-epoch while the model is still learning. The per-epoch log is in `results/detector/history.csv`; the plot is `results/detector/curves.png`.
+
+**Test split (tasks 8-9, 15,456 images, evaluated once):**
+
+| | Kind acc | Severity exact | Severity ±1 |
+|---|---|---|---|
+| Detector | 99.95% | 99.66% | 100% |
+| Chance | 20% | 16.7% | |
+
+All 59 errors are motion blur: 50 at severity 2 predicted as 1 (kernel lengths 5 vs. 3 px), 6 at severity 1 predicted as defocus blur (the confusion the plan expected), 1 at severity 4 predicted as defocus blur, and 2 at severity 3 predicted as 4. Every other kind is 100% on both kind and severity. Agentview and wrist score within 0.1 points of each other. Full numbers are in `results/detector/metrics.json`, the confusion matrix is `results/detector/confusion_kind.png`, and per-image predictions are in `results/detector/predictions_test.csv`.
+
+**What the test split does and doesn't show.** The test tasks are held out, but all `libero_object` tasks share one scene (floor, lighting, object set), and the corruptions come from the same functions and discrete parameters as training. So test accuracy measures recognition of our corruptions *in this scene*. The out-of-distribution check below measures a new scene.
+
+### Out-of-distribution check: `libero_spatial` (added by team decision)
+
+```bash
+env -u PYTHONPATH -u LD_LIBRARY_PATH conda run -n vla python scripts/extract_clean_frames.py --suite libero_spatial --init-states 0 --stride 4 --baseline results/clean_baseline_libero_spatial/episodes.csv --out data/detector/ood_libero_spatial_clean
+env -u PYTHONPATH -u LD_LIBRARY_PATH conda run -n vla python scripts/build_detector_sets.py --clean data/detector/ood_libero_spatial_clean --fixed-set ood_libero_spatial --grid results/detector/ood_libero_spatial_grid.png
+env -u PYTHONPATH -u LD_LIBRARY_PATH conda run -n vla python scripts/eval_detector.py --split ood_libero_spatial
+```
+
+`libero_spatial` is a different scene: a light wooden table, plates, bowls and a stove, against `libero_object`'s grocery items and basket on a dark floor. The extraction reran the 10 clean tasks at init state 0 with the baseline's seeds, and all 10 matched the `libero_spatial` baseline's outcome and step count. Every 4th step from both cameras gave 878 frames (439 + 439). Times 21 labels, that's 18,438 fixed images (1.4 GB, gitignored). The grid is `results/detector/ood_libero_spatial_grid.png`. This set was evaluated once and not used for any choice.
+
+| | Test (`libero_object`, same scene) | `libero_spatial` (new scene) | Chance |
+|---|---|---|---|
+| Kind acc | 99.95% | **91.5%** | 20% |
+| Severity exact | 99.66% | **58.1%** | 16.7% |
+| Severity ±1 | 100% | **87.5%** | |
+
+- **Kind transfers; severity doesn't.** Kind stays at 84-99% per kind (fog 98.6%, `none` 99.4%, defocus 91.3%, low light 90.4%, motion blur 84.2%). Exact severity falls to 42-71% per kind.
+- **Severity is overestimated, rarely underestimated.** Among images with the right kind, severity was too high 38.6% of the time and too low 3.2% (mean error +0.57 levels; fog +0.95). So in a new scene the app's risk readout errs toward caution. A likely cause is that the new scene's bright, low-texture table looks like more haze or blur than the training floor does.
+- **Mild corruptions are hardest.** Kind accuracy is 70% at severity 1 and 91-100% at 2-5. 529 of 17,560 corrupted images (3.0%) were called `none`, mostly low light 1 (311) and motion blur 1 (152). The missed cases are the mildest ones.
+- **The wrist camera is weaker** (kind 84.5%, ±1 80.2%) than agentview (98.6%, 94.7%). Many wrist frames are close-ups of a nearly featureless table, where blur and haze change little.
+- Full numbers are in `results/detector/metrics_ood_libero_spatial.json` and the confusion matrix is `results/detector/confusion_kind_ood_libero_spatial.png`. The most common kind error is blur predicted as fog (motion blur 410, defocus 364).
+
+**For the app and the report:** quote the test numbers as in-scene accuracy and the `libero_spatial` numbers as the expected accuracy on an unfamiliar scene. Random noise at 1080p still comes back confidently as `low_light` 5, so on images unlike LIBERO, such as real robot cameras, the prediction is only a rough guide.
 
 ## Observations
 
