@@ -1,0 +1,151 @@
+{
+  "split": "ood_libero_spatial",
+  "checkpoint": {
+    "path": "models/detector.pt",
+    "epoch": 10,
+    "val_loss": 0.012834159683835956,
+    "seed": 595,
+    "repeats": 4,
+    "lr": 0.0001,
+    "batch_size": 32
+  },
+  "chance": {
+    "kind": 0.2,
+    "severity": 0.1667
+  },
+  "overall": {
+    "n": 18438,
+    "kind_acc": 0.9152,
+    "severity_acc": 0.5808,
+    "severity_within1": 0.8745
+  },
+  "per_kind": {
+    "none": {
+      "n": 878,
+      "kind_acc": 0.9943,
+      "severity_acc": 0.9943,
+      "severity_within1": 0.9954
+    },
+    "motion_blur": {
+      "n": 4390,
+      "kind_acc": 0.8421,
+      "severity_acc": 0.5531,
+      "severity_within1": 0.9027
+    },
+    "defocus_blur": {
+      "n": 4390,
+      "kind_acc": 0.9125,
+      "severity_acc": 0.7125,
+      "severity_within1": 0.8702
+    },
+    "low_light": {
+      "n": 4390,
+      "kind_acc": 0.9039,
+      "severity_acc": 0.5567,
+      "severity_within1": 0.9244
+    },
+    "fog": {
+      "n": 4390,
+      "kind_acc": 0.9863,
+      "severity_acc": 0.4182,
+      "severity_within1": 0.7765
+    }
+  },
+  "per_camera": {
+    "agentview": {
+      "n": 9219,
+      "kind_acc": 0.9858,
+      "severity_acc": 0.6298,
+      "severity_within1": 0.9474
+    },
+    "wrist": {
+      "n": 9219,
+      "kind_acc": 0.8446,
+      "severity_acc": 0.5318,
+      "severity_within1": 0.8016
+    }
+  },
+  "kind_acc_by_severity": {
+    "1": 0.7022,
+    "2": 0.9752,
+    "3": 0.9963,
+    "4": 0.9687,
+    "5": 0.9137
+  },
+  "kind_acc_by_kind_and_severity": {
+    "defocus_blur": {
+      "1": 0.6834,
+      "2": 0.9408,
+      "3": 0.9989,
+      "4": 0.9943,
+      "5": 0.9453
+    },
+    "fog": {
+      "1": 0.9317,
+      "2": 1.0,
+      "3": 1.0,
+      "4": 1.0,
+      "5": 1.0
+    },
+    "low_light": {
+      "1": 0.5194,
+      "2": 1.0,
+      "3": 1.0,
+      "4": 1.0,
+      "5": 1.0
+    },
+    "motion_blur": {
+      "1": 0.6743,
+      "2": 0.9601,
+      "3": 0.9863,
+      "4": 0.8804,
+      "5": 0.7096
+    }
+  },
+  "confusion_kind_counts": {
+    "rows_true_cols_pred": [
+      "none",
+      "motion_blur",
+      "defocus_blur",
+      "low_light",
+      "fog"
+    ],
+    "counts": [
+      [
+        873,
+        0,
+        0,
+        0,
+        5
+      ],
+      [
+        152,
+        3697,
+        131,
+        0,
+        410
+      ],
+      [
+        6,
+        14,
+        4006,
+        0,
+        364
+      ],
+      [
+        311,
+        0,
+        0,
+        3968,
+        111
+      ],
+      [
+        60,
+        0,
+        0,
+        0,
+        4330
+      ]
+    ]
+  }
+}

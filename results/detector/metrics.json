@@ -1,0 +1,151 @@
+{
+  "split": "test",
+  "checkpoint": {
+    "path": "models/detector.pt",
+    "epoch": 10,
+    "val_loss": 0.012834159683835956,
+    "seed": 595,
+    "repeats": 4,
+    "lr": 0.0001,
+    "batch_size": 32
+  },
+  "chance": {
+    "kind": 0.2,
+    "severity": 0.1667
+  },
+  "overall": {
+    "n": 15456,
+    "kind_acc": 0.9995,
+    "severity_acc": 0.9966,
+    "severity_within1": 1.0
+  },
+  "per_kind": {
+    "none": {
+      "n": 736,
+      "kind_acc": 1.0,
+      "severity_acc": 1.0,
+      "severity_within1": 1.0
+    },
+    "motion_blur": {
+      "n": 3680,
+      "kind_acc": 0.9981,
+      "severity_acc": 0.9859,
+      "severity_within1": 1.0
+    },
+    "defocus_blur": {
+      "n": 3680,
+      "kind_acc": 1.0,
+      "severity_acc": 1.0,
+      "severity_within1": 1.0
+    },
+    "low_light": {
+      "n": 3680,
+      "kind_acc": 1.0,
+      "severity_acc": 1.0,
+      "severity_within1": 1.0
+    },
+    "fog": {
+      "n": 3680,
+      "kind_acc": 1.0,
+      "severity_acc": 1.0,
+      "severity_within1": 1.0
+    }
+  },
+  "per_camera": {
+    "agentview": {
+      "n": 7728,
+      "kind_acc": 1.0,
+      "severity_acc": 0.9973,
+      "severity_within1": 1.0
+    },
+    "wrist": {
+      "n": 7728,
+      "kind_acc": 0.9991,
+      "severity_acc": 0.996,
+      "severity_within1": 1.0
+    }
+  },
+  "kind_acc_by_severity": {
+    "1": 0.998,
+    "2": 1.0,
+    "3": 1.0,
+    "4": 0.9997,
+    "5": 1.0
+  },
+  "kind_acc_by_kind_and_severity": {
+    "defocus_blur": {
+      "1": 1.0,
+      "2": 1.0,
+      "3": 1.0,
+      "4": 1.0,
+      "5": 1.0
+    },
+    "fog": {
+      "1": 1.0,
+      "2": 1.0,
+      "3": 1.0,
+      "4": 1.0,
+      "5": 1.0
+    },
+    "low_light": {
+      "1": 1.0,
+      "2": 1.0,
+      "3": 1.0,
+      "4": 1.0,
+      "5": 1.0
+    },
+    "motion_blur": {
+      "1": 0.9918,
+      "2": 1.0,
+      "3": 1.0,
+      "4": 0.9986,
+      "5": 1.0
+    }
+  },
+  "confusion_kind_counts": {
+    "rows_true_cols_pred": [
+      "none",
+      "motion_blur",
+      "defocus_blur",
+      "low_light",
+      "fog"
+    ],
+    "counts": [
+      [
+        736,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        3673,
+        7,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        3680,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        3680,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        3680
+      ]
+    ]
+  }
+}

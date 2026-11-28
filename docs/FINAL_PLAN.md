@@ -36,6 +36,7 @@ This replaces the remaining milestones in `docs/MVP_PLAN.md`. M0–M3 are done a
   - training curves (`results/detector/curves.png`)
   - a chance baseline for comparison (20% for kind, 1/6 for severity)
   - all numbers in `results/detector/metrics.json`
+- **Out-of-distribution check (added after F2 by team decision):** every `libero_object` task shares one scene, so test accuracy only measures our scene. Rerun the 10 clean `libero_spatial` tasks (init state 0, same seeds, a different scene), build one fixed set (every frame × every (kind, severity)), and evaluate it once with `scripts/eval_detector.py --split ood_libero_spatial`. Report it next to the test numbers as the expected accuracy on unfamiliar scenes. Don't tune on it.
 - Save weights to `models/detector.pt`. ResNet-18 is about 45 MB, under GitHub's 100 MB limit, so commit it.
 
 **Contract (the app codes against this):**
