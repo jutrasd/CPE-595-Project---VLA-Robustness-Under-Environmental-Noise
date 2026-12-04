@@ -85,6 +85,15 @@ SmolVLA paper ([arXiv 2506.01844](https://arxiv.org/abs/2506.01844)), Table 2, 1
 
 These are the authors' own trained models, **not** scores for either Hub checkpoint. Other measurements run lower: the CRT paper noted in `CLAUDE.md` saw 43% on LIBERO-10, and the community run above saw 79% on Spatial. Compare M2 baselines with those in mind.
 
+**Published collapse under corruption (used in the final pitch).** CRT paper ([arXiv 2602.01158](https://arxiv.org/abs/2602.01158)), Table II, LIBERO-10, average success rate, without CRT:
+
+| Model | Clean | Centered square | Gaussian noise | Horiz. lines (0.5) | Horiz. lines (0.2) | Water drops |
+|---|---|---|---|---|---|---|
+| π0.5 | 90.0% | 65.0% | 87.0% | **2.0%** | 62.0% | 68.0% |
+| SmolVLA | 43.0% | 16.0% | 13.0% | **0.0%** | 1.0% | 11.0% |
+
+Their corruptions are occlusions and noise, not ours, and their checkpoints and suite differ from ours. Cite them only as evidence that strong clean scores can collapse under image corruption.
+
 ## Clean baselines (M2)
 
 `HuggingFaceVLA/smolvla_libero`, `n_action_steps=10`, all 10 tasks x init states 0 and 1, base seed 1000:
